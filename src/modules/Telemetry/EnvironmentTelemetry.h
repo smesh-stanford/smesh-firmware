@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "BaseTelemetryModule.h"
+
 #ifndef ENVIRONMENTAL_TELEMETRY_MODULE_ENABLE
 #define ENVIRONMENTAL_TELEMETRY_MODULE_ENABLE 0
 #endif
@@ -15,8 +17,11 @@
 #include <OLEDDisplay.h>
 #include <OLEDDisplayUi.h>
 
+class TelemetrySensor;
+
 class EnvironmentTelemetryModule : private concurrency::OSThread,
                                    public ScanI2CConsumer,
+                                   public BaseTelemetryModule,
                                    public ProtobufModule<meshtastic_Telemetry>
 {
     CallbackObserver<EnvironmentTelemetryModule, const meshtastic::Status *> nodeStatusObserver =
@@ -62,12 +67,15 @@ class EnvironmentTelemetryModule : private concurrency::OSThread,
     void i2cScanFinished(ScanI2C *i2cScanner);
 
   private:
+    // SMesh: when a BME280 shares the node with another temperature/humidity/pressure sensor (e.g. the BME680),
+    // EnvironmentMetrics only has one slot for each, so the BME280 is sent in its own environment packet.
+    TelemetrySensor *secondaryBme280 = nullptr;
+    bool sendSecondaryBME280Telemetry(NodeNum dest, bool phoneOnly);
+
     bool firstTime = 1;
     meshtastic_MeshPacket *lastMeasurementPacket;
     uint32_t sendToPhoneIntervalMs = SECONDS_IN_MINUTE * 1000; // Send to phone every minute
-    uint32_t lastSentToMesh = 0;
     uint32_t lastSentToPhone = 0;
-    uint32_t sensor_read_error_count = 0;
 };
 
 #endif
